@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -25,7 +26,9 @@ def docker_exe() -> str:
     found = shutil.which("docker")
     if found:
         return found
-    return r"C:\Program Files\Docker\Docker\resources\bin\docker.exe"
+    if os.name == "nt":
+        return r"C:\Program Files\Docker\Docker\resources\bin\docker.exe"
+    return "docker"
 
 
 def _run(args: list[str], timeout: float = 60) -> tuple[int, str]:
@@ -50,7 +53,8 @@ def engine_up() -> bool:
 
 
 def start_docker_desktop() -> str:
-    if DOCKER_DESKTOP_EXE.exists():
+    """Best effort start of the Docker engine on Windows, macOS and Linux (Docker Desktop or systemd)."""
+    if os.name == "nt" and DOCKER_DESKTOP_EXE.exists():
         try:
             subprocess.Popen(
                 [str(DOCKER_DESKTOP_EXE)],
@@ -63,7 +67,13 @@ def start_docker_desktop() -> str:
             return "launched Docker Desktop"
         except OSError as e:
             return f"failed to launch Docker Desktop: {e}"
+    if sys.platform == "darwin":
+        rc, out = _run(["open", "-a", "Docker"], timeout=30)
+        return f"open -a Docker rc={rc} {out.strip()[:200]}"
     rc, out = _run([docker_exe(), "desktop", "start"], timeout=180)
+    if rc != 0 and sys.platform.startswith("linux") and shutil.which("systemctl"):
+        rc2, out2 = _run(["systemctl", "--user", "start", "docker-desktop"], timeout=60)
+        return f"docker desktop start rc={rc}; systemctl --user start docker-desktop rc={rc2} {out2.strip()[:200]}"
     return f"docker desktop start rc={rc} {out.strip()[:200]}"
 
 

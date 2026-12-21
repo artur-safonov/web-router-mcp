@@ -1,7 +1,19 @@
 [project]
 name = "web-router"
 version = "0.1.0"
-description = "Local-first web search and fetch MCP router (SearXNG + Crawl4AI, paid APIs as fallback)"
+description = "Local-first web search and scraping MCP server: SearXNG + Crawl4AI first, Firecrawl / Parallel / Exa / Tavily only as a fallback"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Artur Safonov" }]
+keywords = ["mcp", "model-context-protocol", "searxng", "crawl4ai", "web-search", "scraping", "firecrawl", "ai-agents"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Internet :: WWW/HTTP :: Indexing/Search",
+]
 requires-python = ">=3.11"
 dependencies = [
     "mcp>=1.12,<2",
@@ -14,6 +26,11 @@ dependencies = [
 [project.scripts]
 web-router = "web_router.server:main"
 web-router-ensure = "web_router.ensure:main"
+web-router-init = "web_router.init_env:main"
+
+[project.urls]
+Homepage = "https://github.com/artur-safonov/web-router-mcp"
+Issues = "https://github.com/artur-safonov/web-router-mcp/issues"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.24"]
