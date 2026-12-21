@@ -1,0 +1,9 @@
+.env
+.venv/
+data/
+__pycache__/
+*.pyc
+.pytest_cache/
+docker/searxng/*
+!docker/searxng/settings.yml
+

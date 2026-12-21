@@ -1,0 +1,55 @@
+name: web-router
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    container_name: web-router-searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18080:8080"
+    environment:
+      SEARXNG_BASE_URL: "http://127.0.0.1:18080/"
+      SEARXNG_SECRET: "${SEARXNG_SECRET:?set SEARXNG_SECRET in .env}"
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    labels:
+      autoheal: "true"
+    logging: *logging
+
+  crawl4ai:
+    image: docker.io/unclecode/crawl4ai:0.9.6
+    container_name: web-router-crawl4ai
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11235:11235"
+    shm_size: "2gb"
+    mem_limit: 6g
+    environment:
+      CRAWL4AI_API_TOKEN: "${CRAWL4AI_API_TOKEN:?set CRAWL4AI_API_TOKEN in .env}"
+    labels:
+      autoheal: "true"
+    logging: *logging
+
+  autoheal:
+    image: docker.io/willfarrell/autoheal:latest
+    container_name: web-router-autoheal
+    restart: unless-stopped
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+      AUTOHEAL_INTERVAL: "15"
+      AUTOHEAL_START_PERIOD: "60"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    logging: *logging
