@@ -90,8 +90,11 @@ def dedupe(results: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
     out = []
     for r in results:
         url = r.get("url") or ""
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            continue
         key = url.rstrip("/").removeprefix("https://").removeprefix("http://").removeprefix("www.")
-        if not url or key in seen:
+        if key in seen:
             continue
         seen.add(key)
         out.append(r)

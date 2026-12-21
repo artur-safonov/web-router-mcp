@@ -24,3 +24,20 @@ outgoing:
   pool_connections: 100
   pool_maxsize: 20
   enable_http2: true
+
+# Several independent upstream engines so one rate-limited engine does not empty the results.
+# SearXNG suspends an engine on its own after CAPTCHA / 403 / 429 and keeps serving from the rest.
+engines:
+  - name: google cse
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: yahoo
+    disabled: false
+  - name: yandex
+    disabled: false
+  # answers with CAPTCHA from this IP; DuckDuckGo is still used separately by web_router via ddgs
+  - name: duckduckgo
+    disabled: true

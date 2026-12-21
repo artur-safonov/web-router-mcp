@@ -31,6 +31,8 @@
 
 ## Надёжность локального стека
 
+- SearXNG опрашивает сразу пять поисковиков (Google CSE, Bing, Brave, Yahoo, Yandex). Если один из них отвечает капчей или 429, SearXNG сам ставит его на паузу и отдаёт выдачу остальных. DuckDuckGo внутри SearXNG выключен, потому что с этого IP он отвечает капчей. Он используется отдельно через ddgs.
+- Результаты без нормального адреса (например рекламные редиректы `/go/v1/...`) отбрасываются.
 - `docker/docker-compose.yml`: SearXNG (`127.0.0.1:18080`), Crawl4AI (`127.0.0.1:11235`) и autoheal, у всех `restart: unless-stopped`, healthcheck и ротация логов. Autoheal перезапускает зависшие контейнеры.
 - Docker Desktop запускается при входе в Windows (`AutoStart` в настройках Docker Desktop).
 - Задача Планировщика `\\WebRouter\\web-router-watchdog` (`scripts/install-autostart.ps1`) запускает `python -m web_router.ensure` через 45 с после входа и затем каждые 5 минут. Сторож поднимает Docker Desktop, выполняет `docker compose up -d` и перезапускает нездоровые контейнеры. Лог в `data/ensure.log`.
