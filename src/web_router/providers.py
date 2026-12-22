@@ -19,7 +19,7 @@ BROWSER_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/pdf;q=0.8,*/*;q=0.7",
     "Accept-Language": "en-US,en;q=0.9,ru;q=0.8,uk;q=0.7",
 }
-COOLDOWN_SECONDS = {"auth": 24 * 3600, "credits": 6 * 3600, "rate": 600, "server": 180, "network": 120}
+COOLDOWN_SECONDS = {"auth": 24 * 3600, "credits": 3600, "rate": 600, "server": 180, "network": 120}
 TIME_RANGES = ("day", "week", "month", "year")
 HREF_RE = re.compile(r"""href\s*=\s*["']([^"'#]+)""", re.I)
 

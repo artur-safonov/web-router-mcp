@@ -21,7 +21,7 @@ Firecrawl, Parallel, Exa and Tavily are called **only** when the local result fa
 
 Hosted search APIs for agents are great, and they bill per call. Most agent searches ("python asyncio timeout", "react useEffect cleanup") are answered just as well by a free metasearch engine, and most pages render fine in a local headless browser.
 
-**web-router** gives your agent a single set of tools (`search`, `fetch`, `crawl`, `map`, `status`). Each call walks a chain of providers from free to paid and stops at the first result that passes a quality check. Every response says which provider served it and why the earlier ones were skipped, so you always know what you paid for.
+**web-router** gives your agent four tools (`search`, `fetch`, `crawl`, `map`). Each call walks a chain of providers from free to paid and stops at the first result that passes a quality check. The agent gets back only the results. If you want to see which provider served each call, force a provider or check the health of the stack, turn on [advanced mode](#advanced-mode).
 
 ```mermaid
 flowchart LR
@@ -39,11 +39,11 @@ flowchart LR
 
 ## Features
 
-- **One MCP server, five tools.** Your agent never has to choose between providers.
+- **Works out of the box.** One MCP server, four tools with a handful of parameters, responses that contain only results. Your agent never has to choose between providers.
 - **Quality gates, not just error handling.** It falls back on empty or irrelevant search results, Cloudflare and CAPTCHA pages, HTTP 4xx/5xx, JavaScript-only shells and link-farm pages, as well as on errors.
-- **Cost control.** Results are cached (6 h for searches, 24 h for pages). A provider that answers "out of credits" or "rate limited" is paused automatically. You can disable paid calls per request or globally.
+- **Cost control.** Results are cached (6 h for searches, 24 h for pages). A provider that answers "out of credits" or "rate limited" is paused automatically. Paid calls can be disabled globally, or per request in advanced mode.
 - **Self-healing stack.** Containers restart on failure, autoheal restarts unhealthy ones, a watchdog brings Docker back after reboots, and the server itself repairs the stack when a local call fails.
-- **Long pages and PDFs.** `fetch` returns Markdown in chunks (`offset` / `next_offset`) and extracts text from PDFs.
+- **Long pages and PDFs.** `fetch` returns plain Markdown in chunks and extracts text from PDFs. The end of each chunk tells the agent which `offset` to read next.
 - **Bring only the keys you have.** Every paid provider is optional. With no keys at all it is a fully free local search stack.
 
 ## Quick start
@@ -75,8 +75,8 @@ args = ["--directory", "/path/to/web-router-mcp", "run", "web-router"]
 startup_timeout_sec = 30
 tool_timeout_sec = 300
 
-# optional: make web_router the only way to search
-web_search = "disabled"
+# optional: also turn off the built-in web search
+# web_search = "disabled"
 ```
 </details>
 
@@ -103,6 +103,58 @@ claude mcp add web_router -- uv --directory /path/to/web-router-mcp run web-rout
 ```
 </details>
 
+### Install the agent skill
+
+[`skills/web-router/SKILL.md`](skills/web-router/SKILL.md) tells the agent when to use web-router. The client's built-in web search stays the first choice for ordinary lookups. The agent switches to web-router when that search finds nothing useful, hits a limit, fails or cannot open a page, and goes to it directly to read a full page or PDF, crawl a site or list its URLs. Paid APIs are reached only through web-router, after its free engines.
+
+Without the skill the agent mostly keeps using its built-in search and rarely discovers web-router on its own.
+
+| Client | Install |
+| --- | --- |
+| **Codex** on macOS or Linux | `mkdir -p ~/.codex/skills && cp -r skills/web-router ~/.codex/skills/` |
+| **Codex** on Windows | `New-Item -ItemType Directory -Force $HOME\.codex\skills; Copy-Item -Recurse skills\web-router $HOME\.codex\skills\` |
+| **Claude Code** | `mkdir -p ~/.claude/skills && cp -r skills/web-router ~/.claude/skills/` |
+| **Other clients** | Paste the text of `SKILL.md` into the system prompt or rules file. |
+
+Restart the client after installing. No AGENTS.md or CLAUDE.md lines are needed. The server also sends its own short usage notes when it connects.
+
+### Built-in search or web-router
+
+We ran the same six queries through Codex's built-in search (answered by Claude) and through web-router. The skill is built on what we saw.
+
+| | Built-in search | web-router |
+| --- | --- | --- |
+| Returns | a ready answer assembled from several sources | links with snippets, then the page itself through `fetch` |
+| Best for | questions where the agent needs to find something and answer | exact figures from one site, full pages, PDFs, whole sites |
+| Time per query | 10–25 s | 2–3 s |
+| Cost | the client's subscription quota | free, paid APIs only as a fallback |
+| Weak spot | may mix in figures from other sources | the agent has to read and combine the sources itself |
+
+In one test the built-in search added price ranges for a product that the store page did not show. That is why the skill tells the agent to open the page with `fetch` whenever exact prices, rates, versions or dates from a specific site matter. Six queries is a small sample, so take the timings as rough.
+
+### Replace other search MCPs and their skills
+
+Plugins and connectors for Firecrawl, Parallel, Exa and Tavily usually ship agent skills, such as `firecrawl` or `parallel-web-search`. Their descriptions are written to be picked as often as possible, for example "use for web searches, factual lookups, current information and documentation questions". Every time the agent follows one of them, it spends credits on that service, even when a free engine would have answered.
+
+Remove those servers and connectors and put their API keys into web-router's `.env`. web-router then uses the same accounts, but only as a fallback. Turn their skills off as well. Disabling a connector does not reliably hide the skills that came with it.
+
+| Client | How |
+| --- | --- |
+| **Codex** | Remove other search servers from `[mcp_servers]` in `~/.codex/config.toml`. Turn off ChatGPT app connectors for these services with an `[apps.<connector id>]` table containing `enabled = false`. Turn off each of their skills with a `[[skills.config]]` entry holding the skill's `path` and `enabled = false`. The path contains the plugin version, so check again after the plugin updates. |
+| **Claude Code** | Remove other search servers with `claude mcp remove <name>`. Uninstall their plugins or delete their folders from `~/.claude/skills`. |
+| **Claude Desktop, Cursor and others** | Remove other search servers from the MCP config and delete their rules or skills. |
+
+**If you keep them**, put web-router ahead of them in `AGENTS.md`, `CLAUDE.md` or your system prompt:
+
+```markdown
+Use the web_router MCP for web search and page reading.
+Use other search MCPs only after web_router has failed for this request.
+```
+
+Instructions make a direct call to another tool less likely, but models still do it now and then. Removing the tools and skills is the only reliable way.
+
+**Built-in web search** in Codex, Claude Code and other clients can stay, and the skill uses it first. It runs on the client's subscription and never touches the API keys that web-router protects. If you want every search to go through web-router, turn it off with `web_search = "disabled"` in Codex or `{"permissions": {"deny": ["WebSearch", "WebFetch"]}}` in Claude Code's `.claude/settings.json`, and edit the first paragraph of the skill.
+
 ### Keep it running after reboots
 
 | OS | What to do |
@@ -115,17 +167,38 @@ The containers use `restart: unless-stopped`, so the watchdog only matters when 
 
 ## Tools
 
-| Tool | What it does | Useful parameters |
+| Tool | What it does | Parameters |
 | --- | --- | --- |
-| `search` | Web search with title, URL and snippet per result | `max_results`, `time_range` (day/week/month/year), `language`, `skip_local`, `allow_paid`, `provider` |
-| `fetch` | Read one page or PDF as Markdown | `max_chars`, `offset`, `include_links`, `skip_local`, `allow_paid`, `provider` |
-| `crawl` | Breadth-first crawl of a site, local fetchers only | `max_pages` (≤60), `max_depth`, `same_domain_only`, `include_pattern`, `exclude_pattern` |
-| `map` | List a site's URLs from sitemaps and page links | `search`, `limit` |
-| `status` | Health of Docker and local services, configured keys, cooldowns, usage in the last 24 h | `heal`, `reset_cooldowns` |
+| `search` | Web search with title, URL and snippet per result | `query`, `max_results`, `time_range` (day/week/month/year), `language` |
+| `fetch` | Read one page or PDF as Markdown | `url`, `max_chars`, `offset`, `include_links` |
+| `crawl` | Breadth-first crawl of a site, local fetchers only | `url`, `max_pages` (≤60), `max_depth`, `same_domain_only`, `include_pattern`, `exclude_pattern` |
+| `map` | List a site's URLs from sitemaps and page links | `url`, `search`, `limit` |
 
-`crawl` and `map` never call paid APIs because paid crawls bill per page. Pages that fail inside a crawl are marked `ok: false`, and the agent can retry them one by one with `fetch`, which does have the paid fallback.
+`crawl` and `map` never call paid APIs because paid crawls bill per page. Pages that fail inside a crawl are marked as failed, and the agent can retry them one by one with `fetch`, which does have the paid fallback.
 
-Every `search` and `fetch` response includes the chain that was tried:
+Responses contain only what the agent works with. `search` and `map` return short JSON. `fetch` and `crawl` return the page as plain Markdown, so line breaks and quotes are not escaped and do not waste tokens:
+
+```text
+Title: mcp-omnisearch - npm
+URL: https://www.npmjs.com/package/mcp-omnisearch
+
+# mcp-omnisearch
+...
+
+[Characters 0-20000 of 48210. More text remains: call fetch with the same url and offset=20000.]
+```
+
+When nothing passes the quality check, the best available result comes back with a warning. When every provider fails, the response is an error instead.
+
+### Advanced mode
+
+Set `WEB_ROUTER_ADVANCED=1` in `.env` and restart your MCP client. This adds:
+
+- `skip_local`, `allow_paid` and `provider` parameters on `search` and `fetch`, so the agent can skip the free engines, forbid paid ones or force one provider
+- the full diagnostics in every response (`provider`, `paid`, `cached`, HTTP `status` and the `attempts` chain)
+- a `status` tool with the health of Docker and the local services, configured keys, provider pauses and usage in the last 24 h. Its `heal` parameter restarts the local stack and `reset_cooldowns` lifts provider pauses.
+
+In advanced mode `fetch` and `crawl` return JSON with all fields. An advanced `fetch` response looks like this:
 
 ```json
 {
@@ -143,28 +216,30 @@ Every `search` and `fetch` response includes the chain that was tried:
 }
 ```
 
-### Suggested agent instructions
+Paid providers without an API key are left out of the chain and do not show up in `attempts`.
 
-Drop this into `AGENTS.md`, `CLAUDE.md` or your system prompt:
+Advanced mode needs a few extra lines in `AGENTS.md`, `CLAUDE.md` or your system prompt, next to the skill:
 
 ```markdown
-Use the web_router MCP for all web search and page reading.
-If results exist but do not answer the question, reformulate the query and search again
-before using skip_local=true. Use crawl/map to read several pages of one site.
-If a call fails, call status (heal=true when a local service is down) and retry once.
+If web_router results exist but do not answer the question, reformulate the query and search again
+before using skip_local=true. Pass provider=... only when a specific engine is clearly needed.
+If a web_router call fails, call status (heal=true when a local service is down) and retry once.
+After a paid account is topped up, call status with reset_cooldowns=true.
 ```
 
 ## How the quality checks work
+
+The checks run inside web-router on every call, so the agent never has to judge a result or pick a provider itself.
 
 **Search** results fail when there are none, when there are fewer than three, or when less than 30% of them mention any (stemmed) query word. The stemming is crude but works for English, Russian and Ukrainian.
 
 **Pages** fail on:
 
-- HTTP status ≥ 400;
-- Cloudflare, CAPTCHA or "verify you are human" markers in a short page, or a block-page title;
-- an anti-bot error from the fetcher;
-- fewer than 200 characters of text;
-- pages that are more than 60% Markdown links.
+- HTTP status ≥ 400
+- Cloudflare, CAPTCHA or "verify you are human" markers in a short page, or a block-page title
+- an anti-bot error from the fetcher
+- fewer than 200 characters of text
+- pages that are more than 60% Markdown links
 
 If both local fetchers return the same short page (for example `example.com`), the page is accepted as genuinely short and no paid call is made. When nothing passes, the best available result is returned with a `warning` so the agent still gets something.
 
@@ -182,12 +257,12 @@ Errors are classified and the provider is paused so a dead account is not hit on
 | Error | Pause |
 | --- | --- |
 | invalid key (401/403) | 24 h |
-| out of credits (402, quota) | 6 h |
+| out of credits (402, quota) | 1 h |
 | rate limited (429) | 10 min |
 | server error (5xx) | 3 min |
 | network error | 2 min |
 
-After topping up an account, call `status` with `reset_cooldowns=true`.
+After a top-up the provider is tried again within an hour. In advanced mode you can lift the pause right away with `status` and `reset_cooldowns=true`.
 
 ## Configuration
 
@@ -200,6 +275,7 @@ All settings live in `.env` (see [`.env.example`](.env.example)).
 | `WEB_ROUTER_PAID_SEARCH_ORDER` | `parallel,exa,tavily,firecrawl` | order of paid search fallbacks |
 | `WEB_ROUTER_PAID_FETCH_ORDER` | `firecrawl,parallel,exa,tavily` | order of paid fetch fallbacks |
 | `WEB_ROUTER_PAID_ENABLED` | `1` | `0` forbids every paid call |
+| `WEB_ROUTER_ADVANCED` | `0` | `1` turns on [advanced mode](#advanced-mode) |
 | `SEARXNG_URL` / `CRAWL4AI_URL` | `http://127.0.0.1:18080` / `http://127.0.0.1:11235` | point to existing instances instead of the bundled ones |
 | `WEB_ROUTER_DATA_DIR` | `./data` | cache (SQLite), usage log, watchdog log |
 | `WEB_ROUTER_HEAL_WAIT_SECONDS` | `150` | how long a self-heal may wait for Docker |
@@ -222,7 +298,7 @@ uv run python scripts/smoke.py     # live end-to-end check against the local sta
 uv run python -m web_router.ensure # run the watchdog once and print a JSON report
 ```
 
-Code map: `router.py` holds the chains, cache and cooldowns, `providers.py` the HTTP clients, `quality.py` the checks, `stack.py` the Docker self-healing and `server.py` the MCP tool definitions.
+Code map: `router.py` holds the chains, cache and cooldowns, `providers.py` the HTTP clients, `quality.py` the checks, `stack.py` the Docker self-healing, `server.py` the MCP tool definitions and `present.py` the compact responses of the default mode.
 
 ## Limitations
 

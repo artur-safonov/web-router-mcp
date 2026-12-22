@@ -89,7 +89,7 @@ async def test_paid_credit_error_sets_cooldown_and_skips_next_time(router, calls
     out = await router.search("crawl4ai docker", 3)
     assert out["provider"] == "exa"
     cd = router.store.cooldown_get("parallel")
-    assert cd and cd[0] > time.time() + 3600
+    assert cd and cd[0] > time.time() + 3000
     calls.clear()
     out = await router.search("crawl4ai docker other words", 3)
     assert "parallel" not in calls
@@ -115,6 +115,7 @@ async def test_missing_key_is_skipped(tmp_path, calls, monkeypatch):
     out = await r.search("crawl4ai docker", 3)
     assert out["provider"] == "firecrawl"
     assert calls == ["searxng", "ddgs", "firecrawl"]
+    assert [a["provider"] for a in out["attempts"]] == ["searxng", "ddgs", "firecrawl"]
 
 
 async def test_fetch_served_by_crawl4ai(router, calls, monkeypatch):

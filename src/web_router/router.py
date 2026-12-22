@@ -142,6 +142,8 @@ class Router:
         fallback: tuple[str, list[dict[str, Any]], str] | None = None
         for name in self._chain(LOCAL_SEARCH, self.s.paid_search_order, skip_local, provider):
             if name in PAID:
+                if provider in ("auto", None) and not self.s.has_key(name):
+                    continue
                 why = self._paid_skip_reason(name, allow_paid or provider == name)
                 if why:
                     attempts.append({"provider": name, "skipped": why})
@@ -205,6 +207,8 @@ class Router:
         candidates: list[tuple[str, dict[str, Any], Verdict]] = []
         for name in self._chain(LOCAL_FETCH, self.s.paid_fetch_order, skip_local, provider):
             if name in PAID:
+                if provider in ("auto", None) and not self.s.has_key(name):
+                    continue
                 why = self._paid_skip_reason(name, allow_paid or provider == name)
                 if why:
                     attempts.append({"provider": name, "skipped": why})
