@@ -151,6 +151,9 @@ def file_lock(path: Path, timeout: float) -> Iterator[bool]:
 def ensure_stack(s: Settings, wait_seconds: int = 150, reason: str = "") -> dict[str, Any]:
     """Make SearXNG and Crawl4AI reachable: start Docker, compose up, restart dead containers."""
     report: dict[str, Any] = {"reason": reason, "actions": []}
+    if not s.heal_enabled:
+        report.update(ok=False, error="self-heal disabled (WEB_ROUTER_HEAL_ENABLED=0)")
+        return report
     with file_lock(s.data_dir / "ensure.lock", timeout=wait_seconds + 60) as acquired:
         if not acquired:
             report["actions"].append("lock timeout")

@@ -279,6 +279,7 @@ All settings live in `.env` (see [`.env.example`](.env.example)).
 | `SEARXNG_URL` / `CRAWL4AI_URL` | `http://127.0.0.1:18080` / `http://127.0.0.1:11235` | point to existing instances instead of the bundled ones |
 | `WEB_ROUTER_DATA_DIR` | `./data` | cache (SQLite), usage log, watchdog log |
 | `WEB_ROUTER_HEAL_WAIT_SECONDS` | `150` | how long a self-heal may wait for Docker |
+| `WEB_ROUTER_HEAL_ENABLED` | `1` | set to `0` to never start Docker or the containers, useful on machines without the local stack |
 
 SearXNG engines are set in [`docker/searxng/settings.yml`](docker/searxng/settings.yml). Five independent engines are enabled so one rate-limited upstream does not empty the results. SearXNG suspends an engine by itself after a CAPTCHA, 403 or 429.
 

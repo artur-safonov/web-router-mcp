@@ -58,6 +58,7 @@ class Settings:
     paid_fetch_order: tuple[str, ...]
     keys: dict[str, str] = field(default_factory=dict)
     heal_wait_seconds: int = 150
+    heal_enabled: bool = True
     advanced: bool = False
 
     def has_key(self, provider: str) -> bool:
@@ -82,6 +83,7 @@ def load_settings() -> Settings:
         paid_fetch_order=_order("WEB_ROUTER_PAID_FETCH_ORDER", "firecrawl,parallel,exa,tavily"),
         keys={p: os.environ.get(env, "").strip() for p, env in KEY_ENV.items()},
         heal_wait_seconds=int(os.environ.get("WEB_ROUTER_HEAL_WAIT_SECONDS") or 150),
+        heal_enabled=_flag("WEB_ROUTER_HEAL_ENABLED", True),
         advanced=_flag("WEB_ROUTER_ADVANCED", False),
     )
 
