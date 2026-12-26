@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from . import present
@@ -51,9 +52,29 @@ MaxChars = Annotated[int, Field(ge=500, le=200000, description="Characters of co
 Offset = Annotated[int, Field(ge=0, description="Start offset for reading long pages in chunks")]
 IncludeLinks = Annotated[bool, Field(description="Also return links found on the page")]
 
+# Web calls write usage records and can consume credits. When self-healing
+# is enabled, recovery may also run docker compose up --remove-orphans.
+WEB_ANNOTATIONS = ToolAnnotations(
+    readOnlyHint=False,
+    destructiveHint=True,
+    idempotentHint=False,
+    openWorldHint=True,
+)
+if not SETTINGS.heal_enabled:
+    WEB_ANNOTATIONS.destructiveHint = False
+
+# Status can clear cooldowns and repair the configured stack, but cannot
+# select arbitrary websites or providers.
+STATUS_ANNOTATIONS = ToolAnnotations(
+    readOnlyHint=False,
+    destructiveHint=True,
+    idempotentHint=False,
+    openWorldHint=False,
+)
+
 if ADVANCED:
 
-    @mcp.tool(structured_output=False)
+    @mcp.tool(annotations=WEB_ANNOTATIONS, structured_output=False)
     async def search(
         query: Query,
         max_results: MaxResults = 8,
@@ -66,7 +87,7 @@ if ADVANCED:
         """Search the web. Returns title, url and snippet per result plus the provider chain that was tried."""
         return await get_router().search(query, max_results, time_range, language, skip_local, allow_paid, provider)
 
-    @mcp.tool(structured_output=False)
+    @mcp.tool(annotations=WEB_ANNOTATIONS, structured_output=False)
     async def fetch(
         url: Url,
         max_chars: MaxChars = 20000,
@@ -81,7 +102,7 @@ if ADVANCED:
 
 else:
 
-    @mcp.tool(structured_output=False)
+    @mcp.tool(annotations=WEB_ANNOTATIONS, structured_output=False)
     async def search(
         query: Query,
         max_results: MaxResults = 8,
@@ -91,7 +112,7 @@ else:
         """Search the web. Returns title, url and snippet per result."""
         return present.search(await get_router().search(query, max_results, time_range, language))
 
-    @mcp.tool(structured_output=False)
+    @mcp.tool(annotations=WEB_ANNOTATIONS, structured_output=False)
     async def fetch(
         url: Url,
         max_chars: MaxChars = 20000,
@@ -102,7 +123,7 @@ else:
         return present.fetch(await get_router().fetch(url, max_chars, offset, include_links))
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(annotations=WEB_ANNOTATIONS, structured_output=False)
 async def crawl(
     url: Annotated[str, Field(description="Start URL")],
     max_pages: Annotated[int, Field(ge=1, le=60)] = 10,
@@ -119,7 +140,7 @@ async def crawl(
     return out if ADVANCED else present.crawl(out)
 
 
-@mcp.tool(name="map", structured_output=False)
+@mcp.tool(name="map", annotations=WEB_ANNOTATIONS, structured_output=False)
 async def map_site(
     url: Annotated[str, Field(description="Any URL on the site")],
     search: Annotated[str | None, Field(description="Keep only URLs containing this text")] = None,
@@ -132,7 +153,7 @@ async def map_site(
 
 if ADVANCED:
 
-    @mcp.tool(structured_output=False)
+    @mcp.tool(annotations=STATUS_ANNOTATIONS, structured_output=False)
     async def status(
         reset_cooldowns: Annotated[bool, Field(description="Clear paid provider cooldowns, for example after a top-up")] = False,
         heal: Annotated[bool, Field(description="Start Docker and the local containers if they are down")] = False,
